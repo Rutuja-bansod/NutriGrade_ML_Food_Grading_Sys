@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>NutriScore Barcode Analyzer</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; }
+        input, button { padding: 8px; margin-top: 10px; }
+        .box { margin-top: 20px; padding: 15px; border: 1px solid #ccc; }
+        .error { color: #b00020; }
+    </style>
+</head>
+<body>
+    <h2>NutriScore Barcode Analyzer</h2>
+
+    <form id="form">
+        <label for="barcode">Enter barcode:</label><br>
+        <input type="text" id="barcode" required>
+        <button type="submit">Analyze</button>
+    </form>
+
+    <p id="error" class="error"></p>
+    <div id="result"></div>
+
+    <script>
+        const form = document.getElementById("form");
+        const errorEl = document.getElementById("error");
+        const resultEl = document.getElementById("result");
+
+        const text = (value) => document.createTextNode(value ?? "-");
+
+        function line(label, value) {
+            const p = document.createElement("p");
+            const b = document.createElement("b");
+            b.textContent = label + ": ";
+            p.append(b, text(value));
+            return p;
+        }
+
+        function box(title, items) {
+            const div = document.createElement("div");
+            div.className = "box";
+            const h = document.createElement("h3");
+            h.textContent = title;
+            div.append(h, ...items);
+            return div;
+        }
+
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            errorEl.textContent = "";
+            resultEl.replaceChildren();
+
+            const barcode = document.getElementById("barcode").value.trim();
+            try {
+                const res = await fetch("/api/analyze", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ barcode })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    errorEl.textContent = data.message;
+                    return;
+                }
+
+                const p = data.product;
+                resultEl.append(box("Product details", [
+                    line("Name", p.name), line("Barcode", p.code),
+                    line("NutriScore", p.nutriscore), line("Grade", p.nutrigrade),
+                    line("Allergens", p.allergens)
+                ]));
+
+                const recs = data.recommendations.map((r) => {
+                    const div = document.createElement("div");
+                    div.append(
+                        line("Name", r.name), line("Barcode", r.code),
+                        line("NutriScore", r.nutriscore), line("Grade", r.nutrigrade),
+                        line("Similarity", r.similarity), document.createElement("hr")
+                    );
+                    return div;
+                });
+                resultEl.append(box("Healthier alternatives", recs.length ? recs : [text("None found")]));
+            } catch (err) {
+                errorEl.textContent = "Could not reach the server.";
+            }
+        });
+    </script>
+</body>
+</html>
